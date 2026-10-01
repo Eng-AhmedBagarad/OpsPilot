@@ -1,0 +1,38 @@
+.env
+.env.*
+!.env.example
+Bridge/node_modules/
+n8n/n8n_data/
+database/postgres_data/
+database/backups/
+.env.e2e
+*.log
+frontend/dist/
+
+# Dependencies
+**/node_modules/
+
+
+# Generated development artifacts
+**/__pycache__/
+*.pyc
+*.tsbuildinfo
+docs/evidence/playwright-report/
+docs/evidence/test-results/
+
+
+# Generated development artifacts
+**/__pycache__/
+*.pyc
+*.tsbuildinfo
+docs/evidence/playwright-report/
+docs/evidence/test-results/
+
+
+# Generated development artifacts
+**/__pycache__/
+*.pyc
+*.tsbuildinfo
+docs/evidence/playwright-report/
+docs/evidence/test-results/
+

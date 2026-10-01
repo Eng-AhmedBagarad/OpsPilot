@@ -1,0 +1,182 @@
+name: opspilot
+
+services:
+  postgres:
+    image: postgres@sha256:67f41722b7a8cbdb868a44a4995c846eddfdc2973bccb291ce937dce88ad5675
+    container_name: opspilot-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - ./database/postgres_data:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    networks: [private]
+
+  bridge:
+    profiles: [windows]
+    build: ./Bridge
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 8787
+      HOST: 0.0.0.0
+      OPSPILOT_API_KEY: ${OPSPILOT_API_KEY:-}
+      HEALTH_API_URL: ${HEALTH_API_URL:-}
+      HEALTH_API_ALLOW_HTTP: ${HEALTH_API_ALLOW_HTTP:-false}
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      PGUSER: ${OPSPILOT_BRIDGE_DB_USER:-}
+      PGPASSWORD: ${OPSPILOT_BRIDGE_DB_PASSWORD:-}
+      OPSPILOT_APPROVER_KEY: ${OPSPILOT_APPROVER_KEY:-}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+    ports:
+      - "127.0.0.1:${OPSPILOT_BRIDGE_HOST_PORT:-8787}:8787"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./database/init:/schema:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [private, egress]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      start_period: 20s
+      retries: 6
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+  n8n:
+    image: n8nio/n8n@sha256:7406a977895d0158ab0f5b2a3dc66de636711f36c06f0e2e2b1c391fc91f8ec3
+    container_name: opspilot-n8n
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      N8N_HOST: ${N8N_HOST:-localhost}
+      N8N_PROTOCOL: ${N8N_PROTOCOL:-http}
+      WEBHOOK_URL: ${N8N_WEBHOOK_URL:-http://localhost:5678/}
+      N8N_EDITOR_BASE_URL: ${N8N_EDITOR_BASE_URL:-http://localhost:5678/}
+      N8N_SECURE_COOKIE: ${N8N_SECURE_COOKIE:-false}
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_RUNNERS_ENABLED: "true"
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "true"
+      N8N_BLOCK_FILE_ACCESS_TO_N8N_FILES: "true"
+      NODES_EXCLUDE: '["n8n-nodes-base.executeCommand","n8n-nodes-base.readWriteFile","n8n-nodes-base.localFileTrigger","n8n-nodes-base.ssh"]'
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: 5432
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      DB_POSTGRESDB_USER: ${POSTGRES_USER:?Set POSTGRES_USER in .env}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      EXECUTIONS_DATA_SAVE_ON_ERROR: all
+      EXECUTIONS_DATA_SAVE_ON_SUCCESS: none
+      EXECUTIONS_DATA_PRUNE: "true"
+    volumes:
+      - ./n8n/n8n_data:/home/node/.n8n
+    ports:
+      - "127.0.0.1:${OPSPILOT_N8N_HOST_PORT:-5678}:5678"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [private, egress]
+    healthcheck:
+      test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:5678/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
+      interval: 20s
+      timeout: 5s
+      start_period: 45s
+      retries: 6
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /home/node/.cache:uid=1000,gid=1000,mode=0700
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+  app:
+    profiles: [app, cloudflare]
+    build: .
+    container_name: opspilot-app
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
+      OPSPILOT_SESSION_SECRET: ${OPSPILOT_SESSION_SECRET:-}
+      OPSPILOT_CREDENTIAL_KEY: ${OPSPILOT_CREDENTIAL_KEY:-}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
+      OPSPILOT_MONITOR_INTERVAL_MS: ${OPSPILOT_MONITOR_INTERVAL_MS:-60000}
+      OPSPILOT_APPROVAL_TTL_SECONDS: ${OPSPILOT_APPROVAL_TTL_SECONDS:-900}
+      OPSPILOT_N8N_WEBHOOK_URL: ${OPSPILOT_N8N_WEBHOOK_URL:-}
+      OPSPILOT_N8N_WEBHOOK_SECRET: ${OPSPILOT_N8N_WEBHOOK_SECRET:-}
+      OPSPILOT_AUTOMATION_URL: http://automation:8081
+      OPSPILOT_AUTOMATION_SHARED_SECRET: ${OPSPILOT_AUTOMATION_SHARED_SECRET:-}
+      BRIDGE_BASE_URL: ${BRIDGE_BASE_URL:-http://bridge:8787}
+      OPSPILOT_API_KEY: ${OPSPILOT_API_KEY:-}
+      OPSPILOT_WINDOWS_HOST: ${OPSPILOT_WINDOWS_HOST:-}
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:?Set POSTGRES_DB in .env}
+      PGUSER: ${OPSPILOT_DB_USER:-}
+      PGPASSWORD: ${OPSPILOT_DB_PASSWORD:-}
+      PGSSL: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      automation:
+        condition: service_healthy
+    networks: [private, egress]
+    expose: [3000]
+    ports:
+      - "127.0.0.1:${OPSPILOT_APP_HOST_PORT:-3000}:3000"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+  automation:
+    profiles: [app, cloudflare]
+    build: ./automation
+    container_name: opspilot-automation
+    restart: unless-stopped
+    environment:
+      OPSPILOT_AUTOMATION_SHARED_SECRET: ${OPSPILOT_AUTOMATION_SHARED_SECRET:-}
+    networks: [private]
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+
+  # Cloudflare Tunnel is opt-in. Supply an existing tunnel token; no tunnel is invented.
+  cloudflared:
+    image: cloudflare/cloudflared:2026.9.3
+    profiles: [cloudflare]
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run --token ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    depends_on:
+      n8n:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+    networks: [private, egress]
+
+networks:
+  private:
+    driver: bridge
+    internal: true
+  egress:
+    driver: bridge

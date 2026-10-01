@@ -1,0 +1,16 @@
+{
+  "name": "OpsPilot signed event consumer",
+  "id": "opspilot-signed-event-consumer",
+  "nodes": [
+    {"parameters":{"httpMethod":"POST","path":"opspilot-events","responseMode":"responseNode","options":{"rawBody":false}},"id":"e3404a47-2d33-48e3-8ee8-0dbe8164a981","name":"OpsPilot event webhook","type":"n8n-nodes-base.webhook","typeVersion":2,"position":[240,300],"webhookId":"opspilot-events"},
+    {"parameters":{"method":"POST","url":"http://app:3000/api/internal/n8n/consume","sendHeaders":true,"headerParameters":{"parameters":[{"name":"content-type","value":"application/json"},{"name":"x-opspilot-timestamp","value":"={{ $json.headers['x-opspilot-timestamp'] }}"},{"name":"x-opspilot-signature","value":"={{ $json.headers['x-opspilot-signature'] }}"}]},"sendBody":true,"contentType":"raw","rawContentType":"application/json","body":"={{ JSON.stringify($json.body) }}","options":{"timeout":10000,"redirect":{"redirect":{"followRedirects":false}}}},"id":"ab9ea17d-699a-4785-97d9-ced132be019d","name":"OpsPilot authorization and event verification","type":"n8n-nodes-base.httpRequest","typeVersion":4.2,"position":[500,300],"onError":"continueErrorOutput"},
+    {"parameters":{"respondWith":"json","responseBody":"={{ $json }}","options":{"responseCode":200}},"id":"7ec49854-6bc5-4446-9c1c-6040f1e59d74","name":"Return verified result","type":"n8n-nodes-base.respondToWebhook","typeVersion":1.1,"position":[760,300]},
+    {"parameters":{"respondWith":"json","responseBody":"={{ { accepted: false, verified: false, error: 'consumer_unavailable' } }}","options":{"responseCode":502}},"id":"0b5eb821-9dab-427a-b7a0-dfe273e4e51e","name":"Return safe failure","type":"n8n-nodes-base.respondToWebhook","typeVersion":1.1,"position":[760,480]}
+  ],
+  "connections":{"OpsPilot event webhook":{"main":[[{"node":"OpsPilot authorization and event verification","type":"main","index":0}]]},"OpsPilot authorization and event verification":{"main":[[{"node":"Return verified result","type":"main","index":0}],[{"node":"Return safe failure","type":"main","index":0}]]}},
+  "active":true,
+  "settings":{"executionOrder":"v1","callerPolicy":"workflowsFromSameOwner"},
+  "versionId":"c0892688-1a11-4c6e-8e8f-bbac7ac26fc9",
+  "meta":{"templateCredsSetupCompleted":true},
+  "tags":[]
+}

@@ -1,0 +1,117 @@
+# Disposable, isolated verification overlay. Never points at project bind mounts.
+name: opspilot-e2e
+services:
+  e2e-tests:
+    profiles: [test]
+    build:
+      context: .
+      dockerfile: Dockerfile.e2e-test
+    environment:
+      NODE_ENV: test
+      OPSPILOT_RUN_INTEGRATION: "true"
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:?Set isolated E2E database}
+      PGUSER: ${POSTGRES_USER:?Set isolated E2E user}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set isolated E2E password}
+      OPSPILOT_API_KEY: ${OPSPILOT_API_KEY:?Set isolated Bridge API key}
+      OPSPILOT_APPROVER_KEY: ${OPSPILOT_APPROVER_KEY:?Set isolated Bridge approver key}
+      OPSPILOT_E2E_BRIDGE_URL: http://bridge:8787
+      OPSPILOT_E2E_APP_URL: http://app:3000
+      OPSPILOT_N8N_TEST_URL: http://n8n:5678/webhook/opspilot-events
+      OPSPILOT_AUTOMATION_URL: http://automation:8081
+      OPSPILOT_AUTOMATION_SHARED_SECRET: ${OPSPILOT_AUTOMATION_SHARED_SECRET:?Set isolated automation signing key}
+    networks: [private]
+    depends_on:
+      postgres:
+        condition: service_healthy
+  postgres:
+    container_name: opspilot-e2e-postgres
+    volumes:
+      - e2e-postgres:/var/lib/postgresql/data
+      - ./database/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:15432:5432"
+    networks: [private]
+  bridge:
+    container_name: opspilot-e2e-bridge
+    networks: [private]
+    environment:
+      HEALTH_API_URL: https://windows-simulator.invalid/
+  n8n:
+    container_name: opspilot-e2e-n8n
+    volumes:
+      - e2e-n8n:/home/node/.n8n
+      - ./n8n/workflows/opspilot-event-consumer.json:/workflows/opspilot-event-consumer.json:ro
+    entrypoint: ["sh","-c"]
+    command: ["n8n import:workflow --input=/workflows/opspilot-event-consumer.json && n8n publish:workflow --id=opspilot-signed-event-consumer && n8n start"]
+    networks: [private]
+  app:
+    container_name: opspilot-e2e-app
+    environment:
+      NODE_ENV: test
+      COOKIE_SECURE: "false"
+      PORT: 3000
+      HOST: 0.0.0.0
+      OPSPILOT_N8N_WEBHOOK_URL: http://n8n:5678/webhook/opspilot-events
+      OPSPILOT_AUTOMATION_URL: http://automation:8081
+      OPSPILOT_AUTOMATION_SHARED_SECRET: ${OPSPILOT_AUTOMATION_SHARED_SECRET:?Set isolated automation signing key}
+    networks:
+      private:
+        aliases: [opspilot-app.test]
+  automation:
+    container_name: opspilot-e2e-automation
+    build: ./automation
+    environment:
+      OPSPILOT_AUTOMATION_SHARED_SECRET: ${OPSPILOT_AUTOMATION_SHARED_SECRET:?Set isolated automation signing key}
+    networks: [private]
+  automation-tests:
+    profiles: [test]
+    build: ./automation
+    command: ["python","-m","unittest","discover","-s","tests"]
+    environment:
+      OPSPILOT_AUTOMATION_SHARED_SECRET: ${OPSPILOT_AUTOMATION_SHARED_SECRET:?Set isolated automation signing key}
+    networks: [private]
+  browser-tests:
+    profiles: [test]
+    build:
+      context: ./e2e
+      dockerfile: Dockerfile
+    environment:
+      OPSPILOT_E2E_APP_URL: http://opspilot-app.test:3000
+      OPSPILOT_N8N_TEST_URL: http://n8n:5678/webhook/opspilot-events
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:?Set isolated E2E database}
+      PGUSER: ${POSTGRES_USER:?Set isolated E2E user}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set isolated E2E password}
+      OPSPILOT_N8N_WEBHOOK_SECRET: ${OPSPILOT_N8N_WEBHOOK_SECRET:?Set isolated n8n signing key}
+      PLAYWRIGHT_HTML_REPORT: /evidence/playwright-report
+    volumes:
+      - ./docs/evidence:/evidence
+    networks: [private]
+    depends_on:
+      app:
+        condition: service_healthy
+      n8n:
+        condition: service_healthy
+  cloudflared:
+    profiles: [cloudflare]
+    command: ["tunnel", "--no-autoupdate", "run", "--token", "${CLOUDFLARE_TUNNEL_TOKEN:-}"]
+    networks: [private]
+
+volumes:
+  e2e-postgres:
+    name: opspilot-e2e-postgres-data
+  e2e-n8n:
+    name: opspilot-e2e-n8n-data
+
+networks:
+  private:
+    name: opspilot-e2e-private
+    driver: bridge
+    internal: true
+  egress:
+    name: opspilot-e2e-egress
+    driver: bridge
+    internal: true

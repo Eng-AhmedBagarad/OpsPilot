@@ -1,0 +1,10 @@
+.git
+.env
+.env.*
+!.env.example
+**/node_modules
+**/npm-debug.log*
+database/postgres_data
+n8n/n8n_data
+frontend/dist
+frontend/tsconfig.tsbuildinfo

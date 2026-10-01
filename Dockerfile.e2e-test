@@ -1,0 +1,17 @@
+FROM node:24-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1 AS ui-build
+WORKDIR /build/frontend
+COPY frontend/package*.json ./
+RUN npm ci
+COPY frontend/ ./
+RUN npm run build
+
+FROM node:24-alpine@sha256:ebfe2f90462722a7a4de65e91990e97fe0d401c70e0e762c5b53302f905ec1c1
+WORKDIR /test/backend
+COPY backend/package*.json ./
+RUN npm ci --omit=dev && npm cache clean --force
+COPY backend/src ./src
+COPY backend/test ./test
+COPY n8n/workflows ./test/workflows
+COPY --from=ui-build /build/frontend/dist /test/frontend/dist
+ENV OPSPILOT_FRONTEND_DIST=/test/frontend/dist
+CMD ["node","--test","test/unit.test.js","test/http-smoke.test.js","test/integration.test.js","test/bridge-smoke.test.js","test/stack-ui-smoke.test.js","test/workflow-fixtures.test.js"]

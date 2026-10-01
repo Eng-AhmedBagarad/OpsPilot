@@ -1,0 +1,95 @@
+{
+  "reportDate": "2026-09-30",
+  "deploymentStatus": "NOT_PRODUCTION_READY",
+  "environment": "isolated Docker E2E only",
+  "lastTestRun": {
+    "suite": "Fresh isolated Compose gate: validation; frontend and Docker builds; backend, PostgreSQL, Bridge, n8n, Python automation and Chromium Playwright",
+    "backendPassed": 23,
+    "pythonPassed": 20,
+    "browserPassed": 3,
+    "failed": 0
+  },
+  "areas": {
+    "Frontend": {
+      "status": "Tested",
+      "evidence": "Chromium flow passed and screenshots/HTML report were generated."
+    },
+    "PostgreSQL": {
+      "status": "Tested",
+      "evidence": "Disposable database lifecycle and tenant isolation passed; live database was not used."
+    },
+    "Authentication": {
+      "status": "Tested",
+      "evidence": "Registration, invalid password, login, logout, CSRF, expiry and unauthorized access checks passed."
+    },
+    "Onboarding": {
+      "status": "Implemented and Tested",
+      "evidence": "Six-step browser flow, discovery, saved device details and invalid target rejection passed."
+    },
+    "Notifications": {
+      "status": "Implemented and Tested",
+      "evidence": "Email/Telegram opt-out values persist; test-only SMTP delivery was suppressed and audited."
+    },
+    "Approvals": {
+      "status": "Tested",
+      "evidence": "Independent rejection, expiry, tamper protection and verification paths passed."
+    },
+    "n8n": {
+      "status": "Implemented and Tested",
+      "evidence": "Isolated signed webhook accepted valid events, returned idempotent duplicate result, and rejected tampered payload."
+    },
+    "ExampleWorkflows": {
+      "status": "Simulated",
+      "evidence": "Inactive Email/Telegram, approval and recovery templates have no credentials or unsafe nodes."
+    },
+    "Windows": {
+      "status": "Implemented and Tested",
+      "evidence": "Python configured HTTPS/Health lifecycle and Node Bridge fallback passed fake-transport and isolated regression tests; live endpoint is Planned."
+    },
+    "Linux": {
+      "status": "Tested",
+      "evidence": "Bounded SSH and host-key checks passed; live endpoint is Planned."
+    },
+    "Network": {
+      "status": "Implemented and Tested",
+      "evidence": "Python configured discovery performs only bounded HTTPS reachability; fake transport, DNS and TLS checks passed. SNMP, NETCONF, ICMP, SSH, vendor APIs and appliance actions are Unsupported."
+    },
+    "AI": {
+      "status": "Tested",
+      "evidence": "Local advisory fallback tested; external provider is Planned."
+    },
+    "Cloudflare": {
+      "status": "Blocked by operator configuration",
+      "evidence": "Not accessed or changed."
+    },
+    "PythonAutomationCorePhase1": {
+      "status": "Implemented and Tested",
+      "evidence": "Signed v1 Python decision service covers action validation, risk, policy, authorization, lifecycle, adapter selection, verification requirements and idempotency."
+    },
+    "PythonSimulatorLifecyclePhase2": {
+      "status": "Implemented and Tested",
+      "evidence": "Signed Python lifecycle executes only the deterministic shell-free simulator with discovery, policy, approval, execution, verification, idempotency and audit evidence."
+    },
+    "PythonLinuxSshLifecyclePhase3": {
+      "status": "Implemented and Tested",
+      "evidence": "Configured Linux discovery and operation lifecycle use Paramiko pinned host verification and fixed commands. Live Linux validation is Planned."
+    },
+    "PythonWindowsHealthLifecyclePhase4": {
+      "status": "Implemented and Tested",
+      "evidence": "Signed Python Windows discovery and lifecycle use fixed authenticated Health API routes, target matching, timeout and fresh verification. Four fake-transport tests passed; Node Bridge remains a guarded fallback."
+    },
+    "PythonExecutionAndAdapters": {
+      "status": "Partially Implemented and Tested",
+      "evidence": "Python owns simulator, configured Linux SSH, Windows HTTPS/Health and network HTTPS discovery. Network has no operation action; Node fallbacks remain when Python is not configured. Vendor protocols, macOS and cloud adapters remain unsupported or planned."
+    },
+    "PythonNetworkHttpsDiscoveryPhase5": {
+      "status": "Implemented and Tested",
+      "evidence": "Signed Python network discovery performs a fixed HEAD / HTTPS reachability probe with target and DNS validation/pinning, TLS validation, SNI, redirect rejection and timeouts. Four fake-dependency tests passed; Node adapter remains a guarded fallback."
+    }
+  },
+  "operatorBlocked": [
+    "Production secrets and deployment authorization are absent.",
+    "Live device/provider configuration is operator-owned.",
+    "Cloudflare and live cutover were intentionally not attempted."
+  ]
+}

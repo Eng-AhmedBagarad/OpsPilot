@@ -1,0 +1,19 @@
+{
+  "name": "opspilot-api",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Multi-tenant OpsPilot operations platform API",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/unit.test.js test/http-smoke.test.js test/integration.test.js test/account-lifecycle.test.js",
+    "test:integration": "node --test test/integration.test.js"
+  },
+  "dependencies": {
+    "express": "^5.2.1",
+    "helmet": "^8.3.0",
+    "nodemailer": "^10.0.12",
+    "pg": "^8.16.3",
+    "ssh2": "^1.17.0"
+  }
+}

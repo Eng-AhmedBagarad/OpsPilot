@@ -1,0 +1,2 @@
+TRANSITIONS={"proposed":{"policy_check"},"policy_check":{"auto_approved","approval_required","rejected"},"auto_approved":{"executing"},"approved":{"executing"},"approval_required":{"approved","rejected","expired"},"executing":{"verifying","failed"},"verifying":{"verified","failed"}}
+def next_state(mode): return {"automatic":"auto_approved","approval_required":"approval_required","rejected":"rejected"}[mode]
