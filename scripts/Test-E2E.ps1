@@ -3,7 +3,7 @@ param([switch]$Cleanup)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
-$envFile = Join-Path $root '.env.e2e'
+$envFile = Join-Path $root '.env.e2e2'
 $compose = @('compose','--env-file',$envFile,'-f','docker-compose.yaml','-f','docker-compose.e2e.yaml','--profile','app','--profile','windows')
 
 function Invoke-Docker([string[]]$Arguments) {
@@ -28,8 +28,15 @@ function Protect-TestEnv([string]$Path) {
 }
 function Read-TestEnv([string]$Path) {
   $map = @{}
-  foreach ($line in Get-Content -LiteralPath $Path) {
-    if ($line -match '^([A-Z0-9_]+)=(.*)$') { $map[$Matches[1]] = $Matches[2] }
+  $stream = [System.IO.File]::Open($Path, [System.IO.FileMode]::Open, [System.IO.FileAccess]::Read, [System.IO.FileShare]::ReadWrite)
+  $reader = [System.IO.StreamReader]::new($stream)
+  try {
+    while (($line = $reader.ReadLine()) -ne $null) {
+      if ($line -match '^([A-Z0-9_]+)=(.*)$') { $map[$Matches[1]] = $Matches[2] }
+    }
+  } finally {
+    $reader.Dispose()
+    $stream.Dispose()
   }
   return $map
 }
@@ -87,7 +94,6 @@ if (-not (Test-Path -LiteralPath $envFile)) {
     'N8N_SECURE_COOKIE=false'
   )
   [System.IO.File]::WriteAllLines($envFile,$rows,[System.Text.UTF8Encoding]::new($false))
-  Protect-TestEnv $envFile
 }
 $testEnv = Read-TestEnv $envFile
 foreach ($required in @('POSTGRES_DB','POSTGRES_USER','POSTGRES_PASSWORD','OPSPILOT_SESSION_SECRET','OPSPILOT_CREDENTIAL_KEY','OPSPILOT_API_KEY','OPSPILOT_APPROVER_KEY','OPSPILOT_N8N_WEBHOOK_SECRET','OPSPILOT_AUTOMATION_SHARED_SECRET')) {

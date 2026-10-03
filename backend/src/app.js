@@ -16,6 +16,7 @@ const {IncidentAnalyzer}=require('./analysis');
 const {NotificationService,validateProvider}=require('./notifications');
 const {getCapabilities}=require('./capabilities');
 const {AutomationClient}=require('./automation-client');
+const {AccountEmailService}=require('./account-email');
 
 const asyncRoute=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -29,11 +30,12 @@ function createApp({pool,config,adapters:adapterOptions={},aiProvider=null,notif
   const adapters=createAdapters({...adapterOptions,bridgeUrl:config.bridgeUrl,bridgeApiKey:config.bridgeApiKey,windowsTargetHost:config.windowsTargetHost});
   const analyzer=new IncidentAnalyzer({pool,credentialKey:config.credentialKey,providerOverride:aiProvider});
   const notifications=new NotificationService({pool,credentialKey:config.credentialKey,audit,...notificationOptions});
+  const accountEmail=config.accountEmail?.enabled?new AccountEmailService({config:config.accountEmail}):null;
   const automation=new AutomationClient({url:config.automationUrl,secret:config.automationSecret});
   const windowsBridge={bridgeUrl:config.bridgeUrl,apiKey:config.bridgeApiKey,targetHost:config.windowsTargetHost,allowHttp:testMode};
   const devices=new DeviceService({pool,adapters,credentialKey:config.credentialKey,audit,notify:(...args)=>notifications.deliver(...args),analyzer,testMode,automation,windowsBridge});
   const operations=new OperationsService({pool,adapters,credentialKey:config.credentialKey,devices,notify:(...args)=>notifications.deliver(...args),audit,approvalTtlSeconds:config.approvalTtlSeconds||900,automation,testMode});
-  const auth=createAuth({pool,sessionSecret:config.sessionSecret,secureCookies:config.secureCookies,audit,tokenDelivery:accountTokenDelivery||undefined});
+  const auth=createAuth({pool,sessionSecret:config.sessionSecret,secureCookies:config.secureCookies,audit,tokenDelivery:accountTokenDelivery||((entry)=>accountEmail?.deliver(entry))||undefined});
   const app=express();app.disable('x-powered-by');if(config.trustProxy)app.set('trust proxy',1);
   app.use(helmet({crossOriginEmbedderPolicy:false,strictTransportSecurity:config.production&&config.secureCookies?{maxAge:31536000,includeSubDomains:true}:false,contentSecurityPolicy:{directives:{defaultSrc:["'self'"],baseUri:["'self'"],connectSrc:["'self'"],fontSrc:["'self'"],formAction:["'self'"],frameAncestors:["'none'"],imgSrc:["'self'","data:"],objectSrc:["'none'"],scriptSrc:["'self'"],styleSrc:["'self'","'unsafe-inline'"],upgradeInsecureRequests:config.production?[]:null}}}));
   app.use(express.json({limit:'128kb',strict:true,verify:(req,res,buffer)=>{req.rawBody=Buffer.from(buffer);}}));

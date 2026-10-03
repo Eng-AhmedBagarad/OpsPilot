@@ -6,7 +6,7 @@
   "main": "src/server.js",
   "scripts": {
     "start": "node src/server.js",
-    "test": "node --test test/unit.test.js test/http-smoke.test.js test/integration.test.js test/account-lifecycle.test.js",
+    "test": "node --test test/unit.test.js test/http-smoke.test.js test/integration.test.js test/account-lifecycle.test.js test/account-email.test.js",
     "test:integration": "node --test test/integration.test.js"
   },
   "dependencies": {

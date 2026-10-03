@@ -40,14 +40,15 @@ function createAuth({ pool, sessionSecret, secureCookies, audit, tokenDelivery=a
   const TOKEN_TTL={email_verification:24*60*60,password_reset:30*60,invitation:72*60*60};
   const tokenHash=(purpose,token)=>sha256(`${purpose}.${token}`);
   const genericTokenError=(res)=>res.status(400).json({error:'Invalid or expired token.'});
-  async function deliver(entry) { try { await tokenDelivery(entry); } catch {} }
+  async function deliver(entry) { try { await tokenDelivery(entry);return{delivered:true}; } catch(error) { return{delivered:false,errorCode:String(error?.code||'ACCOUNT_EMAIL_DELIVERY_FAILED').replace(/[^A-Za-z0-9_.-]/g,'_').slice(0,80)}; } }
   async function issueToken({purpose,userId=null,orgId,email=null,role=null,createdBy=null,requestId=null}) {
     const token=crypto.randomBytes(32).toString('base64url');
     const expiresAt=new Date(Date.now()+TOKEN_TTL[purpose]*1000);
     await pool.query(`INSERT INTO opspilot_app.account_tokens(purpose,token_hash,user_id,org_id,email,role,created_by,expires_at)
       VALUES($1,$2,$3,$4,$5,$6,$7,$8)`,[purpose,tokenHash(purpose,token),userId,orgId,email?.toLowerCase()||null,role,createdBy,expiresAt]);
     await audit({orgId,actorId:createdBy||userId,action:`auth.${purpose}_issued`,resourceType:'account_token',outcome:'success',requestId,details:{purpose,expiresAt:expiresAt.toISOString(),role:role||undefined}});
-    await deliver({purpose,token,email:email?.toLowerCase()||null,organizationId:orgId,role,expiresAt:expiresAt.toISOString()});
+    const delivery=await deliver({purpose,token,email:email?.toLowerCase()||null,organizationId:orgId,role,expiresAt:expiresAt.toISOString()});
+    await audit({orgId,actorId:createdBy||userId,action:'auth.account_email_delivery',resourceType:'account_token',outcome:delivery.delivered?'success':'failed',requestId,details:{purpose,provider:'platform_smtp',errorCode:delivery.errorCode||null}});
     return expiresAt;
   }
   async function createSession(userId, orgId, res) {

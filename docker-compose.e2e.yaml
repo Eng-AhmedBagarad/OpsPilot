@@ -21,6 +21,7 @@ services:
       OPSPILOT_N8N_TEST_URL: http://n8n:5678/webhook/opspilot-events
       OPSPILOT_AUTOMATION_URL: http://automation:8081
       OPSPILOT_AUTOMATION_SHARED_SECRET: ${OPSPILOT_AUTOMATION_SHARED_SECRET:?Set isolated automation signing key}
+      OPSPILOT_ACCOUNT_EMAIL_ENABLED: "false"
     networks: [private]
     depends_on:
       postgres:

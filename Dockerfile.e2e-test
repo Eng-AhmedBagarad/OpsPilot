@@ -14,4 +14,4 @@ COPY backend/test ./test
 COPY n8n/workflows ./test/workflows
 COPY --from=ui-build /build/frontend/dist /test/frontend/dist
 ENV OPSPILOT_FRONTEND_DIST=/test/frontend/dist
-CMD ["node","--test","test/unit.test.js","test/http-smoke.test.js","test/integration.test.js","test/bridge-smoke.test.js","test/stack-ui-smoke.test.js","test/workflow-fixtures.test.js"]
+CMD ["node","--test","test/unit.test.js","test/http-smoke.test.js","test/integration.test.js","test/account-lifecycle.test.js","test/account-email.test.js","test/bridge-smoke.test.js","test/stack-ui-smoke.test.js","test/workflow-fixtures.test.js"]
